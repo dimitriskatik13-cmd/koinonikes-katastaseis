@@ -1,5 +1,5 @@
-import { shuffleChoices, findChoice, nextScene, noteForLayout } from './engine.js?v=20261226.3';
-import { createScenePreloader } from './preload.js?v=20261226.3';
+import { shuffleChoices, findChoice, nextScene, noteForLayout } from './engine.js?v=20261226.4';
+import { createScenePreloader } from './preload.js?v=20261226.4';
 
 const main = document.querySelector('main');
 const settings = document.querySelector('#settings');
@@ -153,7 +153,7 @@ for (const dialog of [settings, document.querySelector('#picture-dialog')]) {
 
 function categoryLabel(id) { return bank.categories.find(c=>c.id===id)?.label || ''; }
 function toolbar(extra='') {
-  return `<nav class="toolbar" aria-label="Χειρισμοί"><div class="toolbar-start">${button('home','Αρχική','neutral home-btn','home','id="home"')}${button('settings','Ρυθμίσεις','neutral settings-btn','settings')}</div><img class="bar-logo" src="assets/logo.webp" alt="ΣΥΝΟΙΔΑ"><div class="toolbar-end">${extra}</div></nav>`;
+  return `<nav class="toolbar" aria-label="Χειρισμοί"><div class="toolbar-start">${button('home','Αρχική','neutral home-btn','home','id="home"')}${button('settings','Ρυθμίσεις','neutral settings-btn','settings')}</div><img class="bar-logo" src="assets/logo-apps.webp" alt="ΣΥΝΟΙΔΑ apps"><div class="toolbar-end">${extra}</div></nav>`;
 }
 function go(hash) {
   
@@ -289,7 +289,7 @@ applyPreferences();
 window.addEventListener('hashchange',()=>{if(bank)loadRoute();});
 window.addEventListener('pagehide',()=>{scenePreloader.clear();clearCardTimers();clearTimeout(pictureTimer);});
 try {
-  const response=await fetch('data/scenarios.json?v=20261226.3');if(!response.ok)throw new Error('Δεν βρέθηκαν τα κείμενα.');
+  const response=await fetch('data/scenarios.json?v=20261226.4');if(!response.ok)throw new Error('Δεν βρέθηκαν τα κείμενα.');
   bank=await response.json();if(!Array.isArray(bank.scenes)||!bank.categories.every(c=>bank.scenes.filter(s=>s.category===c.id).length===c.count))throw new Error('Η τράπεζα περιεχομένου είναι ελλιπής.');
   loadRoute();
 } catch(error) {
