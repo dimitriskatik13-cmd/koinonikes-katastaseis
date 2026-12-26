@@ -1,5 +1,5 @@
-import { shuffleChoices, findChoice, nextScene } from './engine.js?v=20261226.1';
-import { createScenePreloader } from './preload.js?v=20261226.1';
+import { shuffleChoices, findChoice, nextScene, noteForLayout } from './engine.js?v=20261226.2';
+import { createScenePreloader } from './preload.js?v=20261226.2';
 
 const main = document.querySelector('main');
 const settings = document.querySelector('#settings');
@@ -26,7 +26,28 @@ const editorialMode = ['127.0.0.1','localhost','[::1]'].includes(location.hostna
 const categoryImages = {home:'place-home',school:'place-school',outside:'place-park'};
 let bank, scene, layout = [], selected = null, route = 'home', category = null;
 const previousLayouts = new Map();
-const preferences = {feedback:false, notes:false, large:false, captions:true};
+const seenScenes = new Set();
+const DEFAULT_PREFERENCES = {feedback:false, notes:false, large:false, captions:true};
+const PREFERENCES_KEY = 'synoida-koinonikes-settings';
+const PREFERENCE_SWITCHES = [['show-feedback','feedback'],['show-notes','notes'],['large-text','large'],['show-captions','captions']];
+const preferences = {...DEFAULT_PREFERENCES};
+// Οι ρυθμίσεις μένουν στη συσκευή. Άγνωστες ή χαλασμένες τιμές αγνοούνται.
+try {
+  const saved = JSON.parse(localStorage.getItem(PREFERENCES_KEY)) || {};
+  for (const key of Object.keys(preferences)) if (typeof saved[key] === 'boolean') preferences[key] = saved[key];
+} catch {}
+function applyPreferences() {
+  for (const [id,key] of PREFERENCE_SWITCHES) document.getElementById(id).checked = preferences[key];
+  document.body.classList.toggle('large-text',preferences.large);
+  document.body.classList.toggle('hide-captions',!preferences.captions);
+  document.querySelector('#reset-settings').disabled = Object.keys(preferences).every(key => preferences[key] === DEFAULT_PREFERENCES[key]);
+}
+function changePreferences(change) {
+  Object.assign(preferences, change);
+  try { localStorage.setItem(PREFERENCES_KEY, JSON.stringify(preferences)); } catch {}
+  applyPreferences();
+  if (route === 'scene' && scene) showScene();
+}
 const scenePreloader = createScenePreloader();
 
 const picture = document.querySelector('#picture-large');
@@ -84,7 +105,7 @@ function loadPicture(source, retry=false) {
 // Image errors do not bubble, so capture them before a broken image is left on screen.
 main.addEventListener('error', event => {
   if (event.target.matches('.scene-media img')) cardFailed(event.target);
-  else if (event.target.matches('.category-image')) event.target.hidden = true;
+  else if (event.target.matches('.category-image,.tile-image')) event.target.hidden = true;
 }, true);
 main.addEventListener('load', event => {
   const img = event.target;
@@ -132,7 +153,7 @@ for (const dialog of [settings, document.querySelector('#picture-dialog')]) {
 
 function categoryLabel(id) { return bank.categories.find(c=>c.id===id)?.label || ''; }
 function toolbar(extra='') {
-  return `<nav class="toolbar" aria-label="Χειρισμοί"><div class="toolbar-start">${button('home','Αρχική','neutral home-btn','home','id="home"')}${button('settings','Ρυθμίσεις','neutral settings-btn','settings')}</div><div class="toolbar-end">${extra}</div></nav>`;
+  return `<nav class="toolbar" aria-label="Χειρισμοί"><div class="toolbar-start">${button('home','Αρχική','neutral home-btn','home','id="home"')}${button('settings','Ρυθμίσεις','neutral settings-btn','settings')}</div><img class="bar-logo" src="assets/logo.webp" alt="ΣΥΝΟΙΔΑ"><div class="toolbar-end">${extra}</div></nav>`;
 }
 function go(hash) {
   
@@ -143,7 +164,8 @@ function showHome() {
   main.innerHTML=`<section class="home"><h1>Τι μπορώ να κάνω;</h1><p class="home-sub">Μικρές ιστορίες. Διαφορετικές επιλογές.</p><p class="section-label">Πού θα πάμε σήμερα;</p><div class="categories">${bank.categories.map(c=>`<button class="category" data-action="category" data-category="${c.id}"><img class="category-image" src="assets/categories/small/${categoryImages[c.id]}.webp" alt="" width="320" height="320"><strong>${e(c.label)}</strong><small>${bank.scenes.filter(s=>s.category===c.id).length} καταστάσεις</small></button>`).join('')}</div><div class="home-bottom">${button('settings','Ρυθμίσεις','neutral','settings')}</div></section>`;
 }
 function tile(s, i) {
-  return `<button class="story-tile" style="${color(s.category)}" data-action="scene" data-id="${s.id}"><span class="tile-top"><span class="tile-badge"><span class="tile-label">Ιστορία</span><span class="tile-number">${String(i+1).padStart(2,'0')}</span></span><span class="tile-arrow" aria-hidden="true">${icon('next')}</span></span><strong>${e(s.title)}</strong></button>`;
+  const art=s.sceneImage?`<img class="tile-image" src="${e(s.sceneImage)}" alt="" loading="lazy" decoding="async" width="480" height="480">`:'';
+  return `<button class="story-tile" style="${color(s.category)}" data-action="scene" data-id="${s.id}"><span class="tile-art">${art}</span><span class="tile-title"><span class="tile-number">${i+1}</span><strong>${e(s.title)}</strong></span></button>`;
 }
 function renderCategoryTiles() {
   const scenes=bank.scenes.filter(s=>s.category===category);
@@ -154,7 +176,7 @@ function showCategory() {
   renderCategoryTiles();
 }
 function notes(s) {
-  return `<aside class="notes"><h2>Για τον θεραπευτή</h2><p><strong>Στόχος:</strong> ${e(s.goal)}</p><p>${e(s.teacherNote)}</p>${s.rankReview?'<p class="review-flag">Η διαβάθμιση των δύο αποδεκτών λύσεων χρειάζεται ειδική συζήτηση πριν οριστικοποιηθεί.</p>':''}${s.safetyNote?`<p>${e(s.safetyNote)}</p>`:''}<p><strong>Συζήτηση:</strong> ${e(s.discussionPrompt)}</p><p>Αρχές: ${s.sourcePrinciples.join(', ')}. Πρωτότυπο προσχέδιο προς επιβεβαίωση.</p></aside>`;
+  return `<aside class="notes"><h2>Για τον θεραπευτή</h2><p><strong>Στόχος:</strong> ${e(s.goal)}</p><p>${e(noteForLayout(s.teacherNote,layout))}</p>${s.rankReview?'<p class="review-flag">Η διαβάθμιση των δύο αποδεκτών λύσεων χρειάζεται ειδική συζήτηση πριν οριστικοποιηθεί.</p>':''}${s.safetyNote?`<p>${e(s.safetyNote)}</p>`:''}<p><strong>Συζήτηση:</strong> ${e(s.discussionPrompt)}</p><p>Αρχές: ${s.sourcePrinciples.join(', ')}. Πρωτότυπο προσχέδιο προς επιβεβαίωση.</p></aside>`;
 }
 function showScene() {
   clearCardTimers();
@@ -169,7 +191,7 @@ function showScene() {
 function outcomeMarkup() {
   const choice=findChoice(scene,selected);
   const feedback={1:'Αυτή η επιλογή βοηθά να βρούμε μια λύση.',2:'Αυτή είναι επίσης μια καλή επιλογή. Μπορεί να χρειαστεί κι ένα βήμα ακόμη.',3:'Έτσι μπορεί να γίνει πιο δύσκολο να τα βρούμε.',4:'Έτσι μπορεί κάποιος να πληγωθεί ή το πρόβλημα να μεγαλώσει.'};
-  return `<div class="selected-answer"><small>Διάλεξα…</small>${e(choice.text)}</div><h2 class="outcome-title" tabindex="-1">Τι μπορεί να συμβεί;</h2><p class="outcome-sub">Δύο διαφορετικές συνέχειες. Μπορεί να γίνει κι αλλιώς.</p><div class="outcomes">${choice.outcomes.map((o,i)=>`<article class="outcome" data-outcome="${o.id}"><h3>${i===0?'Ένα ενδεχόμενο':'Ένα άλλο ενδεχόμενο'}</h3>${media(o.text,'outcome',o.image,o.largeImage)}<p>${e(o.text)}</p></article>`).join('')}</div>${preferences.feedback?`<p class="feedback">${e(scene.rankReview&&choice.rank<=2?'Αυτή είναι μια αποδεκτή επιλογή. Ας συζητήσουμε πότε βοηθά.':feedback[choice.rank])}</p>`:''}${choice.rank===4 && scene.safetyNote?'<p class="safety-line">Αν κινδυνεύει κάποιος, ζητάμε βοήθεια από έναν έμπιστο ενήλικα.</p>':''}<div class="outcome-actions">${button('retry','Δοκίμασε άλλη επιλογή','neutral','back')}${button('next','Επόμενη κατάσταση','new','next')}</div>`;
+  return `<div class="selected-answer"><small>Διάλεξα…</small><span>${layout.indexOf(choice)+1}. ${e(choice.text)}</span></div><h2 class="outcome-title" tabindex="-1">Τι μπορεί να συμβεί;</h2><p class="outcome-sub">Δύο διαφορετικές συνέχειες. Μπορεί να γίνει κι αλλιώς.</p><div class="outcomes">${choice.outcomes.map((o,i)=>`<article class="outcome" data-outcome="${o.id}"><h3>${i===0?'Ένα ενδεχόμενο':'Ένα άλλο ενδεχόμενο'}</h3>${media(o.text,'outcome',o.image,o.largeImage)}<p>${e(o.text)}</p></article>`).join('')}</div>${preferences.feedback?`<p class="feedback">${e(scene.rankReview&&choice.rank<=2?'Αυτή είναι μια αποδεκτή επιλογή. Ας συζητήσουμε πότε βοηθά.':feedback[choice.rank])}</p>`:''}${choice.rank===4 && scene.safetyNote?'<p class="safety-line">Αν κινδυνεύει κάποιος, ζητάμε βοήθεια από έναν έμπιστο ενήλικα.</p>':''}<div class="outcome-actions">${button('retry','Δοκίμασε άλλη επιλογή','neutral','back')}${button('next','Επόμενη κατάσταση','new','next')}</div>`;
 }
 function renderReviewList() {
   const filter=document.querySelector('#review-category').value;
@@ -191,15 +213,26 @@ function loadRoute() {
   route=parts[0]||'home';
   if(route==='category'&&bank.categories.some(c=>c.id===parts[1])) {category=parts[1];showCategory();}
   else if(route==='scene'&&(scene=bank.scenes.find(s=>s.id===parts[1]))) {
-    category=scene.category;layout=shuffleChoices(scene.choices,previousLayouts.get(scene.id));
+    category=scene.category;seenScenes.add(scene.id);layout=shuffleChoices(scene.choices,previousLayouts.get(scene.id));
     previousLayouts.set(scene.id,layout.map(c=>c.id));showScene();
   } else if(route==='review' && editorialMode) showReview();
   else {route='home';showHome();}
+  document.body.dataset.route=route;
   window.scrollTo(0,0);main.focus({preventScroll:true});
+}
+// Δεύτερο πάτημα στο ίδιο σημείο μέσα σε 0,45 δευτ. από αλλαγή οθόνης είναι το ίδιο άγγιγμα:
+// δεν απαντά στην οθόνη που μόλις άνοιξε κάτω από το δάχτυλο. Το πληκτρολόγιο (detail 0) δεν επηρεάζεται.
+const SCREEN_ACTIONS=new Set(['home','category','scene','random','next','choose','retry']);
+const lastTap={time:-Infinity,x:0,y:0};
+function strayTap(event, action) {
+  if (!event.detail||action==='retry-image') return false;
+  const stray=event.timeStamp-lastTap.time<450&&Math.hypot(event.clientX-lastTap.x,event.clientY-lastTap.y)<48;
+  if (stray||SCREEN_ACTIONS.has(action)) Object.assign(lastTap,{time:event.timeStamp,x:event.clientX,y:event.clientY});
+  return stray;
 }
 main.addEventListener('click',event=>{
   const target=event.target.closest('[data-action]');if(!target)return;
-  const action=target.dataset.action;
+  const action=target.dataset.action;if(strayTap(event,action))return;
   if(action==='retry-image'){
     const container=target.closest('.media-container');
     const img=container.querySelector('img');
@@ -221,7 +254,7 @@ main.addEventListener('click',event=>{
   else if(action==='scene')go(`scene/${target.dataset.id}`);
   else if(action==='review')go('review');
   else if(action==='random'||action==='next'){
-    const s=nextScene(bank.scenes.filter(s=>s.category===category),action==='next'?scene.id:null);go(`scene/${s.id}`);
+    const s=nextScene(bank.scenes.filter(s=>s.category===category),action==='next'?scene.id:null,seenScenes);go(`scene/${s.id}`);
   } else if(action==='choose'){
     scenePreloader.pause();
     selected=target.dataset.choice;findChoice(scene,selected);showScene();
@@ -250,17 +283,13 @@ settings.addEventListener('close',()=>{
 });
 document.querySelector('.skip').onclick=event=>{event.preventDefault();main.focus();};
 settings.addEventListener('click',event=>{if(event.target===settings&&event.clientX<settings.getBoundingClientRect().left)settings.close();});
-for(const [id,key] of [['show-feedback','feedback'],['show-notes','notes'],['large-text','large'],['show-captions','captions']]){
-  document.getElementById(id).addEventListener('change',event=>{
-    preferences[key]=event.target.checked;document.body.classList.toggle('large-text',preferences.large);
-    document.body.classList.toggle('hide-captions',!preferences.captions);
-    if(route==='scene'&&scene)showScene();
-  });
-}
+for(const [id,key] of PREFERENCE_SWITCHES)document.getElementById(id).addEventListener('change',event=>changePreferences({[key]:event.target.checked}));
+document.querySelector('#reset-settings').onclick=()=>{changePreferences(DEFAULT_PREFERENCES);document.querySelector('#close-settings').focus({preventScroll:true});};
+applyPreferences();
 window.addEventListener('hashchange',()=>{if(bank)loadRoute();});
 window.addEventListener('pagehide',()=>{scenePreloader.clear();clearCardTimers();clearTimeout(pictureTimer);});
 try {
-  const response=await fetch('data/scenarios.json?v=20261226.1');if(!response.ok)throw new Error('Δεν βρέθηκαν τα κείμενα.');
+  const response=await fetch('data/scenarios.json?v=20261226.2');if(!response.ok)throw new Error('Δεν βρέθηκαν τα κείμενα.');
   bank=await response.json();if(!Array.isArray(bank.scenes)||!bank.categories.every(c=>bank.scenes.filter(s=>s.category===c.id).length===c.count))throw new Error('Η τράπεζα περιεχομένου είναι ελλιπής.');
   loadRoute();
 } catch(error) {
