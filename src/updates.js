@@ -25,6 +25,7 @@ async function request(url) {
     return await response.text();
   } finally { clearTimeout(timeout); }
 }
+const versionOf = html => new DOMParser().parseFromString(html,'text/html').querySelector('meta[name="app-version"]')?.content;
 async function getVersion() {
   const data = JSON.parse(await request(freshUrl('version.json')));
   if (!valid(data.version)) throw new Error('version');
@@ -43,6 +44,31 @@ async function check(force=false) {
   catch { /* Offline/startup failures must not interrupt the activity. */ }
   finally { checking = false; }
 }
+// Η σελίδα ανοίγει από την αποθήκη του service worker. Πριν φύγουμε από την τωρινή,
+// περιμένουμε να αποθηκευτεί ολόκληρη η νέα έκδοση, αλλιώς θα ξανάνοιγε η παλιά.
+async function installRelease(wanted) {
+  let timer;
+  const limit = new Promise((_, reject) => { timer = setTimeout(() => reject(new Error('network')), 30000); });
+  try { await Promise.race([storeRelease(wanted), limit]); }
+  finally { clearTimeout(timer); }
+}
+async function storeRelease(wanted) {
+  const registration = await navigator.serviceWorker?.getRegistration();
+  if (!registration?.active) return;
+  await registration.update();
+  // Ο ενεργός μπορεί να είναι ήδη ο νέος, αλλά να μην έχει τελειώσει την ενεργοποίηση.
+  const worker = registration.installing || registration.waiting || registration.active;
+  await new Promise((resolve, reject) => {
+    const settle = () => {
+      if (worker.state === 'activated') resolve();
+      if (worker.state === 'redundant') reject(new Error('network'));
+    };
+    worker.addEventListener('statechange', settle);
+    settle();
+  });
+  const stored = await caches.match('index.html');
+  if (stored && versionOf(await stored.text()) !== wanted) throw new Error('deploying');
+}
 async function refreshApp(event) {
   event.preventDefault();
   if (refreshing) return;
@@ -57,8 +83,8 @@ async function refreshApp(event) {
     destination.searchParams.set('_refresh', `${Date.now()}-${++requestNumber}`);
     // Verify that the new document is deployed before leaving a working session.
     const html = await request(destination);
-    const available = new DOMParser().parseFromString(html,'text/html').querySelector('meta[name="app-version"]')?.content;
-    if (available !== wanted) throw new Error('deploying');
+    if (versionOf(html) !== wanted) throw new Error('deploying');
+    await installRelease(wanted);
     location.replace(destination.href);
   } catch(error) {
     const message = error.message === 'deploying'
