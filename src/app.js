@@ -1,5 +1,5 @@
-import { shuffleChoices, findChoice, nextScene, noteForLayout } from './engine.js?v=20261226.5';
-import { createScenePreloader } from './preload.js?v=20261226.5';
+import { shuffleChoices, findChoice, nextScene, noteForLayout } from './engine.js?v=20261227.1';
+import { createScenePreloader } from './preload.js?v=20261227.1';
 
 const main = document.querySelector('main');
 const settings = document.querySelector('#settings');
@@ -18,7 +18,7 @@ const paths = {
 const icon = name => `<svg class="icon" viewBox="0 0 24 24" aria-hidden="true">${name==='settings'?'<path d="M4 7h10M18 7h2M4 17h4M12 17h8"/><circle cx="15" cy="7" r="2.5"/><circle cx="9" cy="17" r="2.5"/>':`<path d="${paths[name] || paths.picture}"/>`}</svg>`;
 const theme = {home:['#8dc63f','#f3f8e9','#547f1a'],school:['#00aeef','#edf9fe','#08779f'],outside:['#f7941d','#fff4e7','#986011']};
 const color = category => {const t=theme[category];return `--accent:${t[0]};--soft:${t[1]};--accent-dark:${t[2]}`;};
-const button = (action, label, cls='', symbol='', extra='') => `<button class="btn ${cls}" data-action="${action}" ${extra}>${symbol?icon(symbol):''}${e(label)}</button>`;
+const button = (action, label, cls='', symbol='', extra='') => `<button class="btn ${cls}" data-action="${action}" ${extra}>${symbol?icon(symbol):''}<span class="btn-label">${e(label)}</span></button>`;
 const media = (text, kind='scene', src=null, large=null) => src
   ? `<div class="media-container" data-kind="${kind}"><button type="button" class="scene-media with-art" data-media="${kind}" data-action="zoom" data-src="${e(large||src)}" data-caption="${e(text)}" aria-label="Μεγέθυνση: ${e(text)}"><img src="${e(src)}" data-source="${e(src)}" alt="${e(text)}" decoding="async" width="480" height="480"><span class="zoom-hint" aria-hidden="true">⤢</span></button><div class="media-recovery" role="status" hidden><p>Δεν φορτώθηκε η εικόνα.</p><button class="btn neutral" type="button" data-action="retry-image">Δοκίμασε ξανά</button></div></div>`
   : `<div class="scene-media" data-media="${kind}" role="img" aria-label="${e(text)}. Η εικόνα δεν έχει δημιουργηθεί ακόμη."><div class="media-mark">${icon('picture')}</div><span>Η εικόνα θα προστεθεί</span></div>`;
@@ -160,6 +160,8 @@ function go(hash) {
   if(location.hash===`#${hash}`) loadRoute();
   else location.hash=hash;
 }
+// Το Safari δείχνει το πάτημα (:active) μόνο όταν υπάρχει ακροατής αφής.
+document.addEventListener('touchstart',()=>{},{passive:true});
 function showHome() {
   main.innerHTML=`<section class="home"><h1>Τι μπορώ να κάνω;</h1><p class="home-sub">Μικρές ιστορίες. Διαφορετικές επιλογές.</p><p class="section-label">Πού θα πάμε σήμερα;</p><div class="categories">${bank.categories.map(c=>`<button class="category" data-action="category" data-category="${c.id}"><img class="category-image" src="assets/categories/small/${categoryImages[c.id]}.webp" alt="" width="320" height="320"><strong>${e(c.label)}</strong><small>${bank.scenes.filter(s=>s.category===c.id).length} καταστάσεις</small></button>`).join('')}</div><div class="home-bottom">${button('settings','Ρυθμίσεις','neutral','settings')}</div></section>`;
 }
@@ -289,7 +291,7 @@ applyPreferences();
 window.addEventListener('hashchange',()=>{if(bank)loadRoute();});
 window.addEventListener('pagehide',()=>{scenePreloader.clear();clearCardTimers();clearTimeout(pictureTimer);});
 try {
-  const response=await fetch('data/scenarios.json?v=20261226.5');if(!response.ok)throw new Error('Δεν βρέθηκαν τα κείμενα.');
+  const response=await fetch('data/scenarios.json?v=20261227.1');if(!response.ok)throw new Error('Δεν βρέθηκαν τα κείμενα.');
   bank=await response.json();if(!Array.isArray(bank.scenes)||!bank.categories.every(c=>bank.scenes.filter(s=>s.category===c.id).length===c.count))throw new Error('Η τράπεζα περιεχομένου είναι ελλιπής.');
   loadRoute();
 } catch(error) {
