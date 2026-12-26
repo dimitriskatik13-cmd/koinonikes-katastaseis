@@ -1,5 +1,5 @@
-import { shuffleChoices, findChoice, nextScene, noteForLayout } from './engine.js?v=20261226.2';
-import { createScenePreloader } from './preload.js?v=20261226.2';
+import { shuffleChoices, findChoice, nextScene, noteForLayout } from './engine.js?v=20261226.3';
+import { createScenePreloader } from './preload.js?v=20261226.3';
 
 const main = document.querySelector('main');
 const settings = document.querySelector('#settings');
@@ -289,7 +289,7 @@ applyPreferences();
 window.addEventListener('hashchange',()=>{if(bank)loadRoute();});
 window.addEventListener('pagehide',()=>{scenePreloader.clear();clearCardTimers();clearTimeout(pictureTimer);});
 try {
-  const response=await fetch('data/scenarios.json?v=20261226.2');if(!response.ok)throw new Error('Δεν βρέθηκαν τα κείμενα.');
+  const response=await fetch('data/scenarios.json?v=20261226.3');if(!response.ok)throw new Error('Δεν βρέθηκαν τα κείμενα.');
   bank=await response.json();if(!Array.isArray(bank.scenes)||!bank.categories.every(c=>bank.scenes.filter(s=>s.category===c.id).length===c.count))throw new Error('Η τράπεζα περιεχομένου είναι ελλιπής.');
   loadRoute();
 } catch(error) {

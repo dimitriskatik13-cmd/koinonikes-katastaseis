@@ -140,3 +140,5 @@ body:not([data-route=home]) .update-notice{display:none}
   .large-text .outcome-actions{margin-top:8px}
   .large-text[data-route=scene] .outcome .media-container{min-height:120px}
 }
+/* Μεγαλύτερο λογότυπο μέσα στο ύψος της μπάρας· σε στενό όρθιο iPad μένει μικρό. */
+@media (min-width: 900px) { .bar-logo { height: 52px; margin-block: -5px; } }
