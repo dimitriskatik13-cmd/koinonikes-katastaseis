@@ -1,5 +1,5 @@
-import { shuffleChoices, findChoice, nextScene, noteForLayout } from './engine.js?v=20261227.2';
-import { createScenePreloader } from './preload.js?v=20261227.2';
+import { shuffleChoices, findChoice, nextScene, noteForLayout } from './engine.js?v=20261227.3';
+import { createScenePreloader } from './preload.js?v=20261227.3';
 
 const main = document.querySelector('main');
 const settings = document.querySelector('#settings');
@@ -164,6 +164,8 @@ function go(hash) {
 document.addEventListener('touchstart',()=>{},{passive:true});
 // Στο iPad ένα άγγιγμα που κρατά λίγο παραπάνω «σηκώνει» την εικόνα σαν αρχείο. Βλ. και styles/app.css.
 document.addEventListener('dragstart',event=>event.preventDefault());
+// Δύο δάχτυλα μεγέθυναν ολόκληρη τη σελίδα και άφηναν κουμπιά έξω από την οθόνη. Βλ. και touch-action στο styles/app.css.
+document.addEventListener('gesturestart',event=>event.preventDefault());
 function showHome() {
   main.innerHTML=`<section class="home"><h1>Τι μπορώ να κάνω;</h1><p class="home-sub">Μικρές ιστορίες. Διαφορετικές επιλογές.</p><p class="section-label">Πού θα πάμε σήμερα;</p><div class="categories">${bank.categories.map(c=>`<button class="category" data-action="category" data-category="${c.id}"><img class="category-image" src="assets/categories/small/${categoryImages[c.id]}.webp" alt="" width="320" height="320"><strong>${e(c.label)}</strong><small>${bank.scenes.filter(s=>s.category===c.id).length} καταστάσεις</small></button>`).join('')}</div><div class="home-bottom">${button('settings','Ρυθμίσεις','neutral','settings')}</div></section>`;
 }
@@ -214,7 +216,11 @@ function showReview() {
   main.innerHTML=toolbar(`<a class="btn neutral" href="docs/CONTENT-REVIEW.md" download>Λήψη κειμένων</a>`)+`<h1 class="page-title">Έλεγχος περιεχομένου</h1><div class="draft-note">Τοπικός χώρος επιμέλειας. Δεν εμφανίζεται στην τελική εφαρμογή. Ελέγχουμε τις καταστάσεις, τις επιλογές, τις εκβάσεις και τις αντίστοιχες εικόνες. Η κατάταξη εδώ φαίνεται για επιμέλεια· στο παιχνίδι οι απαντήσεις ανακατεύονται.</div><div class="filter-row"><label for="review-category">Κατηγορία</label><select id="review-category"><option value="">Όλες οι κατηγορίες</option>${bank.categories.map(c=>`<option value="${c.id}">${e(c.label)}</option>`).join('')}</select></div><p id="review-count" class="review-count" role="status"></p><div id="review-list"></div>`;
   renderReviewList();
 }
+// Η επιστροφή από ιστορία στη λίστα της βρίσκει τη λίστα εκεί που ήταν.
+let listTop = {category:null, top:0};
 function loadRoute() {
+  const cameFrom=route;let top=0;
+  if(route==='category') listTop={category,top:main.closest('.screen').scrollTop};
   scenePreloader.clear();
   clearCardTimers();
   if (settings.open) settings.close();
@@ -222,26 +228,36 @@ function loadRoute() {
   selected=null;
   const parts=location.hash.slice(1).split('/');
   route=parts[0]||'home';
-  if(route==='category'&&bank.categories.some(c=>c.id===parts[1])) {category=parts[1];showCategory();}
+  if(route==='category'&&bank.categories.some(c=>c.id===parts[1])) {
+    category=parts[1];showCategory();
+    if(cameFrom!=='home'&&listTop.category===category) top=listTop.top;
+  }
   else if(route==='scene'&&(scene=bank.scenes.find(s=>s.id===parts[1]))) {
     category=scene.category;seenScenes.add(scene.id);layout=shuffleChoices(scene.choices,previousLayouts.get(scene.id));
     previousLayouts.set(scene.id,layout.map(c=>c.id));showScene();
   } else if(route==='review' && editorialMode) showReview();
   else {route='home';showHome();}
   document.body.dataset.route=route;
-  freshScreen();main.focus({preventScroll:true});
+  freshScreen(top);main.focus({preventScroll:true});
 }
 // Δεύτερο πάτημα στο ίδιο σημείο μέσα σε 0,45 δευτ. από αλλαγή οθόνης είναι το ίδιο άγγιγμα:
 // δεν απαντά στην οθόνη που μόλις άνοιξε κάτω από το δάχτυλο. Το πληκτρολόγιο (detail 0) δεν επηρεάζεται.
-const SCREEN_ACTIONS=new Set(['home','category','scene','random','next','choose','retry']);
-const lastTap={time:-Infinity,x:0,y:0};
+// Το ίδιο ισχύει για το άνοιγμα και το κλείσιμο των ρυθμίσεων και της μεγάλης εικόνας.
+const SCREEN_ACTIONS=new Set(['home','category','scene','random','next','choose','retry','settings','zoom']);
+const lastTap={time:-Infinity,x:0,y:0,action:''};
+function rememberTap(event, action='') {
+  if (event.detail) Object.assign(lastTap,{time:event.timeStamp,x:event.clientX,y:event.clientY,action});
+}
 function strayTap(event, action) {
   if (!event.detail||action==='retry-image') return false;
   const since=event.timeStamp-lastTap.time;
-  const stray=since>=0&&since<450&&Math.hypot(event.clientX-lastTap.x,event.clientY-lastTap.y)<48;
+  // Όποιος ξαναπατά σκόπιμα το ίδιο κουμπί («Νέα κατάσταση») δεν χάνει πάτημα· μόνο το πολύ γρήγορο διπλό μετρά για ένα.
+  const limit=action&&action===lastTap.action?300:450;
+  const stray=since>=0&&since<limit&&Math.hypot(event.clientX-lastTap.x,event.clientY-lastTap.y)<48;
   // Μόνο η αλλαγή οθόνης ξεκινά τον χρόνο. Αν τον ανανέωνε και το πάτημα που αγνοείται,
   // όποιος πατά γρήγορα το ίδιο κουμπί θα έμενε κλειδωμένος.
-  if (!stray&&SCREEN_ACTIONS.has(action)) Object.assign(lastTap,{time:event.timeStamp,x:event.clientX,y:event.clientY});
+  // Ένα κανονικό πάτημα αλλού σημαίνει ότι το προηγούμενο άγγιγμα τελείωσε.
+  if (!stray) {lastTap.time=-Infinity;if (SCREEN_ACTIONS.has(action)) rememberTap(event,action);}
   return stray;
 }
 main.addEventListener('click',event=>{
@@ -278,12 +294,16 @@ main.addEventListener('click',event=>{
   }
 });
 main.addEventListener('change',event=>{if(event.target.id==='review-category')renderReviewList();});
-document.querySelector('#close-settings').onclick=()=>settings.close();
-document.querySelector('#close-picture').onclick=()=>document.querySelector('#picture-dialog').close();
+for (const dialog of [settings, document.querySelector('#picture-dialog')]) {
+  dialog.addEventListener('click',event=>{if(strayTap(event)){event.preventDefault();event.stopPropagation();}},true);
+}
+function closeByTap(dialog, event) {dialog.close();rememberTap(event);}
+document.querySelector('#close-settings').onclick=event=>closeByTap(settings,event);
+document.querySelector('#close-picture').onclick=event=>closeByTap(document.querySelector('#picture-dialog'),event);
 document.querySelector('#picture-dialog').addEventListener('click',event=>{
   if (event.target!==event.currentTarget) return;
   const box=event.currentTarget.getBoundingClientRect();
-  if (event.clientX<box.left||event.clientX>box.right||event.clientY<box.top||event.clientY>box.bottom) event.currentTarget.close();
+  if (event.clientX<box.left||event.clientX>box.right||event.clientY<box.top||event.clientY>box.bottom) closeByTap(event.currentTarget,event);
 });
 document.querySelector('#picture-dialog').addEventListener('close',()=>{
   // A queued close event from an earlier opening must not clear a newly opened image.
@@ -294,21 +314,22 @@ document.querySelector('#picture-dialog').addEventListener('close',()=>{
   pictureRecovery.hidden=true;pictureLoading.hidden=true;
   document.querySelector('#picture-caption').textContent='';
 });
-document.querySelector('#close-settings-x').onclick=()=>settings.close();
+document.querySelector('#close-settings-x').onclick=event=>closeByTap(settings,event);
 settings.addEventListener('close',()=>{
   if (settings.open) return;
   document.body.classList.remove('drawer-open');
   (main.querySelector('[data-action="settings"]') || main).focus({preventScroll:true});
 });
 document.querySelector('.skip').onclick=event=>{event.preventDefault();main.focus();};
-settings.addEventListener('click',event=>{if(event.target===settings&&event.clientX<settings.getBoundingClientRect().left)settings.close();});
+settings.addEventListener('click',event=>{if(event.target===settings&&event.clientX<settings.getBoundingClientRect().left)closeByTap(settings,event);});
 for(const [id,key] of PREFERENCE_SWITCHES)document.getElementById(id).addEventListener('change',event=>changePreferences({[key]:event.target.checked}));
 document.querySelector('#reset-settings').onclick=()=>{changePreferences(DEFAULT_PREFERENCES);document.querySelector('#close-settings').focus({preventScroll:true});};
 applyPreferences();
 window.addEventListener('hashchange',()=>{if(bank)loadRoute();});
-window.addEventListener('pagehide',()=>{scenePreloader.clear();clearCardTimers();clearTimeout(pictureTimer);});
+// Οι χρόνοι αναμονής των εικόνων μένουν: αν η σελίδα ξανανοίξει με «πίσω», συνεχίζουν και βγαίνει το «Δοκίμασε ξανά».
+window.addEventListener('pagehide',()=>scenePreloader.clear());
 try {
-  const response=await fetch('data/scenarios.json?v=20261227.2');if(!response.ok)throw new Error('Δεν βρέθηκαν τα κείμενα.');
+  const response=await fetch('data/scenarios.json?v=20261227.3');if(!response.ok)throw new Error('Δεν βρέθηκαν τα κείμενα.');
   bank=await response.json();if(!Array.isArray(bank.scenes)||!bank.categories.every(c=>bank.scenes.filter(s=>s.category===c.id).length===c.count))throw new Error('Η τράπεζα περιεχομένου είναι ελλιπής.');
   loadRoute();
 } catch(error) {

@@ -159,6 +159,7 @@ footer{background:transparent}
 }
 @media(max-width:360px){
   .toolbar .btn.new{width:50px;padding:5px;gap:0}
+  .large-text .choice{gap:10px;padding-right:18px}
   .tile-title{flex-direction:column;align-items:flex-start;gap:6px}.story-tile strong{font-size:14px}
   .toolbar .btn.new .btn-label{position:absolute;width:1px;height:1px;clip-path:inset(50%)}
 }

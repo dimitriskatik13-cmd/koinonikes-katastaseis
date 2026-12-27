@@ -85,6 +85,8 @@ async function refreshApp(event) {
     const html = await request(destination);
     if (versionOf(html) !== wanted) throw new Error('deploying');
     await installRelease(wanted);
+    // Η λήψη μπορεί να αργήσει. Ξανανοίγει η οθόνη που βλέπει τώρα το παιδί, όχι εκείνη του πατήματος.
+    destination.hash = location.hash;
     location.replace(destination.href);
   } catch(error) {
     const message = error.message === 'deploying'
