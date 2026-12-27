@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="robots" content="noindex,nofollow">
   <meta name="theme-color" content="#8DC63F">
-  <meta name="app-version" content="20261227.1">
+  <meta name="app-version" content="20261227.2">
   <title>Τι μπορώ να κάνω; · ΣΥΝΟΙΔΑ</title>
   <meta name="apple-mobile-web-app-title" content="Κοινωνικές καταστάσεις">
   <link rel="apple-touch-icon" sizes="180x180" href="apple-touch-icon-v2.png">
@@ -13,12 +13,13 @@
   <link rel="icon" type="image/png" sizes="192x192" href="assets/icons/synoida-192-v2.png">
   <link rel="manifest" href="manifest.webmanifest">
   <link rel="preload" href="assets/fonts/Inter.woff2" as="font" type="font/woff2" crossorigin>
-  <link rel="stylesheet" href="styles/app.css?v=20261227.1">
-  <link rel="stylesheet" href="styles/shared-ui.css?v=20261227.1">
-  <link rel="stylesheet" href="styles/cards-3d.css?v=20261227.1">
+  <link rel="stylesheet" href="styles/app.css?v=20261227.2">
+  <link rel="stylesheet" href="styles/shared-ui.css?v=20261227.2">
+  <link rel="stylesheet" href="styles/cards-3d.css?v=20261227.2">
 </head>
 <body>
   <a class="skip" href="#main">Στο περιεχόμενο</a>
+  <div class="screen">
   <header class="header">
     <img class="logo" src="assets/logo-apps.webp" alt="ΣΥΝΟΙΔΑ apps">
     <div class="identity"><strong>Σύνοιδα</strong><small>Κέντρα Ειδικών Θεραπειών</small><small>Κοινωνικές καταστάσεις</small></div>
@@ -38,6 +39,7 @@
       <noscript><style>#startup-status{display:none}</style><p>Για να ανοίξουν οι ιστορίες, χρειάζεται ενεργοποιημένη JavaScript στον περιηγητή.</p></noscript>
     </section>
   </main>
+  </div>
   <dialog id="settings" class="settings" aria-labelledby="settings-title">
     <div class="drawer-head"><h2 id="settings-title"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h10M18 7h2M4 17h4M12 17h8"/><circle cx="15" cy="7" r="2.5"/><circle cx="9" cy="17" r="2.5"/></svg>Ρυθμίσεις θεραπευτή</h2><button class="drawer-close" id="close-settings-x" aria-label="Κλείσιμο">✕</button></div>
     <div class="drawer-body">
@@ -57,7 +59,7 @@
       </section>
       <section class="set-group app-update" aria-labelledby="update-heading">
         <h3 id="update-heading">Εφαρμογή</h3>
-        <div class="set-card"><div class="opt"><p id="update-status" role="status" aria-live="polite">Ελέγχει και ξαναφορτώνει την εφαρμογή με σύνδεση στο ίντερνετ.</p><a id="refresh-app" class="btn neutral" href="./?v=20261227.1">Ανανέωση</a></div></div>
+        <div class="set-card"><div class="opt"><p id="update-status" role="status" aria-live="polite">Ελέγχει και ξαναφορτώνει την εφαρμογή με σύνδεση στο ίντερνετ.</p><a id="refresh-app" class="btn neutral" href="./?v=20261227.2">Ανανέωση</a></div></div>
       </section>
     </div>
     <div class="drawer-foot"><button class="reset-settings" id="reset-settings" type="button"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 12a8 8 0 1 1-2.3-5.7M20 4v5h-5"/></svg>Επαναφορά</button><button class="btn drawer-done" id="close-settings" type="button"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="m5 12.5 4.5 4.5L19 7.5"/></svg>Έτοιμο</button></div>
@@ -72,8 +74,8 @@
     </div>
     <p id="picture-caption"></p>
   </dialog>
-  <script id="app-module" type="module" src="src/app.js?v=20261227.1"></script>
-  <script type="module" src="src/updates.js?v=20261227.1"></script>
+  <script id="app-module" type="module" src="src/app.js?v=20261227.2"></script>
+  <script type="module" src="src/updates.js?v=20261227.2"></script>
   <script>
     // This small fallback runs independently if the app or an imported module fails.
     (() => {

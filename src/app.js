@@ -1,5 +1,5 @@
-import { shuffleChoices, findChoice, nextScene, noteForLayout } from './engine.js?v=20261227.1';
-import { createScenePreloader } from './preload.js?v=20261227.1';
+import { shuffleChoices, findChoice, nextScene, noteForLayout } from './engine.js?v=20261227.2';
+import { createScenePreloader } from './preload.js?v=20261227.2';
 
 const main = document.querySelector('main');
 const settings = document.querySelector('#settings');
@@ -46,7 +46,7 @@ function changePreferences(change) {
   Object.assign(preferences, change);
   try { localStorage.setItem(PREFERENCES_KEY, JSON.stringify(preferences)); } catch {}
   applyPreferences();
-  if (route === 'scene' && scene) showScene();
+  if (route === 'scene' && scene) { const top=main.closest('.screen').scrollTop; showScene(); freshScreen(top); }
 }
 const scenePreloader = createScenePreloader();
 
@@ -162,6 +162,8 @@ function go(hash) {
 }
 // Το Safari δείχνει το πάτημα (:active) μόνο όταν υπάρχει ακροατής αφής.
 document.addEventListener('touchstart',()=>{},{passive:true});
+// Στο iPad ένα άγγιγμα που κρατά λίγο παραπάνω «σηκώνει» την εικόνα σαν αρχείο. Βλ. και styles/app.css.
+document.addEventListener('dragstart',event=>event.preventDefault());
 function showHome() {
   main.innerHTML=`<section class="home"><h1>Τι μπορώ να κάνω;</h1><p class="home-sub">Μικρές ιστορίες. Διαφορετικές επιλογές.</p><p class="section-label">Πού θα πάμε σήμερα;</p><div class="categories">${bank.categories.map(c=>`<button class="category" data-action="category" data-category="${c.id}"><img class="category-image" src="assets/categories/small/${categoryImages[c.id]}.webp" alt="" width="320" height="320"><strong>${e(c.label)}</strong><small>${bank.scenes.filter(s=>s.category===c.id).length} καταστάσεις</small></button>`).join('')}</div><div class="home-bottom">${button('settings','Ρυθμίσεις','neutral','settings')}</div></section>`;
 }
@@ -179,6 +181,13 @@ function showCategory() {
 }
 function notes(s) {
   return `<aside class="notes"><h2>Για τον θεραπευτή</h2><p><strong>Στόχος:</strong> ${e(s.goal)}</p><p>${e(noteForLayout(s.teacherNote,layout))}</p>${s.rankReview?'<p class="review-flag">Η διαβάθμιση των δύο αποδεκτών λύσεων χρειάζεται ειδική συζήτηση πριν οριστικοποιηθεί.</p>':''}${s.safetyNote?`<p>${e(s.safetyNote)}</p>`:''}<p><strong>Συζήτηση:</strong> ${e(s.discussionPrompt)}</p><p>Αρχές: ${s.sourcePrinciples.join(', ')}. Πρωτότυπο προσχέδιο προς επιβεβαίωση.</p></aside>`;
+}
+// Στο iPad, όταν η σελίδα είχε κυλήσει και άλλαζε το περιεχόμενο, η οθόνη έμενε κατεβασμένη ενώ ο browser
+// νόμιζε ότι είναι στην κορυφή, και τα πατήματα έπεφταν πιο κάτω από το κουμπί. Κάθε οθόνη παίρνει
+// καινούργια περιοχή κύλισης, οπότε δεν υπάρχει παλιά θέση για να μείνει.
+function freshScreen(top=0) {
+  const old=main.closest('.screen'),screen=old.cloneNode(false);
+  screen.append(...old.childNodes);old.replaceWith(screen);screen.scrollTop=top;
 }
 function showScene() {
   clearCardTimers();
@@ -220,7 +229,7 @@ function loadRoute() {
   } else if(route==='review' && editorialMode) showReview();
   else {route='home';showHome();}
   document.body.dataset.route=route;
-  window.scrollTo(0,0);main.focus({preventScroll:true});
+  freshScreen();main.focus({preventScroll:true});
 }
 // Δεύτερο πάτημα στο ίδιο σημείο μέσα σε 0,45 δευτ. από αλλαγή οθόνης είναι το ίδιο άγγιγμα:
 // δεν απαντά στην οθόνη που μόλις άνοιξε κάτω από το δάχτυλο. Το πληκτρολόγιο (detail 0) δεν επηρεάζεται.
@@ -228,8 +237,11 @@ const SCREEN_ACTIONS=new Set(['home','category','scene','random','next','choose'
 const lastTap={time:-Infinity,x:0,y:0};
 function strayTap(event, action) {
   if (!event.detail||action==='retry-image') return false;
-  const stray=event.timeStamp-lastTap.time<450&&Math.hypot(event.clientX-lastTap.x,event.clientY-lastTap.y)<48;
-  if (stray||SCREEN_ACTIONS.has(action)) Object.assign(lastTap,{time:event.timeStamp,x:event.clientX,y:event.clientY});
+  const since=event.timeStamp-lastTap.time;
+  const stray=since>=0&&since<450&&Math.hypot(event.clientX-lastTap.x,event.clientY-lastTap.y)<48;
+  // Μόνο η αλλαγή οθόνης ξεκινά τον χρόνο. Αν τον ανανέωνε και το πάτημα που αγνοείται,
+  // όποιος πατά γρήγορα το ίδιο κουμπί θα έμενε κλειδωμένος.
+  if (!stray&&SCREEN_ACTIONS.has(action)) Object.assign(lastTap,{time:event.timeStamp,x:event.clientX,y:event.clientY});
   return stray;
 }
 main.addEventListener('click',event=>{
@@ -260,14 +272,19 @@ main.addEventListener('click',event=>{
   } else if(action==='choose'){
     scenePreloader.pause();
     selected=target.dataset.choice;findChoice(scene,selected);showScene();
-    document.querySelector('.outcome-title').focus({preventScroll:true});window.scrollTo(0,0);
+    freshScreen();document.querySelector('.outcome-title').focus({preventScroll:true});
   } else if(action==='retry'){
-    const prior=selected;selected=null;showScene();document.querySelector(`[data-choice="${prior}"]`).focus({preventScroll:true});
+    const prior=selected;selected=null;showScene();freshScreen();document.querySelector(`[data-choice="${prior}"]`).focus({preventScroll:true});
   }
 });
 main.addEventListener('change',event=>{if(event.target.id==='review-category')renderReviewList();});
 document.querySelector('#close-settings').onclick=()=>settings.close();
 document.querySelector('#close-picture').onclick=()=>document.querySelector('#picture-dialog').close();
+document.querySelector('#picture-dialog').addEventListener('click',event=>{
+  if (event.target!==event.currentTarget) return;
+  const box=event.currentTarget.getBoundingClientRect();
+  if (event.clientX<box.left||event.clientX>box.right||event.clientY<box.top||event.clientY>box.bottom) event.currentTarget.close();
+});
 document.querySelector('#picture-dialog').addEventListener('close',()=>{
   // A queued close event from an earlier opening must not clear a newly opened image.
   if (document.querySelector('#picture-dialog').open) return;
@@ -291,7 +308,7 @@ applyPreferences();
 window.addEventListener('hashchange',()=>{if(bank)loadRoute();});
 window.addEventListener('pagehide',()=>{scenePreloader.clear();clearCardTimers();clearTimeout(pictureTimer);});
 try {
-  const response=await fetch('data/scenarios.json?v=20261227.1');if(!response.ok)throw new Error('Δεν βρέθηκαν τα κείμενα.');
+  const response=await fetch('data/scenarios.json?v=20261227.2');if(!response.ok)throw new Error('Δεν βρέθηκαν τα κείμενα.');
   bank=await response.json();if(!Array.isArray(bank.scenes)||!bank.categories.every(c=>bank.scenes.filter(s=>s.category===c.id).length===c.count))throw new Error('Η τράπεζα περιεχομένου είναι ελλιπής.');
   loadRoute();
 } catch(error) {
