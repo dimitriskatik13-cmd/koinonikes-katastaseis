@@ -34,7 +34,7 @@ async function getVersion() {
 function showAvailable(version) {
   if (!newer(version, current)) return;
   latest = version;
-  status.textContent = 'Υπάρχει νεότερη έκδοση. Πάτησε «Ανανέωση εφαρμογής» όταν είσαι έτοιμος.';
+  status.textContent = 'Υπάρχει νεότερη έκδοση. Πάτησε «Ανανέωση» όταν είσαι έτοιμος.';
   if (dismissed !== version) notice.hidden = false;
 }
 async function check(force=false) {
