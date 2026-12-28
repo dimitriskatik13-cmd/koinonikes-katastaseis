@@ -122,6 +122,8 @@ footer{background:transparent}
 @media(min-width:740px) and (max-width:899px){
   .bar-logo{height:66px;margin-block:1px}
   .toolbar .btn{padding:6px;gap:0;width:54px}
+  /* Κουμπί χωρίς λεζάντα = κύκλος: μικρότερο πέταλο, για να χωρά και η μύτη του μέσα */
+  .toolbar .btn:not(.new) .icon{width:36px;height:36px;padding:8px;position:relative;left:-1px;top:-1px}
   .toolbar .btn-label{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
   .toolbar .btn.new{width:auto;padding:6px 16px 6px 6px;gap:10px;font-size:15px}
   .toolbar .btn.new .btn-label{position:static;width:auto;height:auto;clip-path:none}
@@ -133,6 +135,8 @@ footer{background:transparent}
 @media(max-width:739px){
   .toolbar{flex-wrap:nowrap;gap:8px}.toolbar-start,.toolbar-end{flex-wrap:nowrap;gap:8px}
   .toolbar .btn{width:54px;padding:6px;gap:0;font-size:15px}
+  /* Κουμπί χωρίς λεζάντα = κύκλος: μικρότερο πέταλο, για να χωρά και η μύτη του μέσα */
+  .toolbar .btn:not(.new) .icon{width:36px;height:36px;padding:8px;position:relative;left:-1px;top:-1px}
   .toolbar .btn-label{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
   .toolbar .btn.new{width:auto;padding:6px 15px 6px 6px;gap:9px}
   .toolbar .btn.new .btn-label{position:static;width:auto;height:auto;clip-path:none}
@@ -140,6 +144,7 @@ footer{background:transparent}
 @media(max-width:430px){
   .toolbar,.toolbar-start,.toolbar-end{gap:6px}
   .toolbar .btn{width:50px;min-height:50px;padding:5px;font-size:14px}.toolbar .btn .icon{width:40px;height:40px}
+  .toolbar .btn:not(.new) .icon{width:34px;height:34px;padding:7px;position:relative;left:-1px;top:-1px}
   .toolbar .btn.new{padding:5px 12px 5px 5px;gap:7px}
 }
 @media(max-width:650px){
@@ -159,6 +164,7 @@ footer{background:transparent}
 }
 @media(max-width:360px){
   .toolbar .btn.new{width:50px;padding:5px;gap:0}
+  .toolbar .btn.new .icon{width:34px;height:34px;padding:7px;position:relative;left:-1px;top:-1px}
   .large-text .choice{gap:10px;padding-right:18px}
   .tile-title{flex-direction:column;align-items:flex-start;gap:6px}.story-tile strong{font-size:14px}
   .toolbar .btn.new .btn-label{position:absolute;width:1px;height:1px;clip-path:inset(50%)}

@@ -10,7 +10,7 @@
    Το VERSION και τις εκδόσεις της λίστας τα γράφει το scripts/set_release_version.py
    σε κάθε δημοσίευση, μαζί με το version.json της ειδοποίησης.
    ───────────────────────────────────────────────────────────────────────────── */
-const VERSION = 'koinonikes-20261227.4';
+const VERSION = 'koinonikes-20261228.1';
 const CACHE = `synoida-koinonikes-${VERSION}`;
 const RUNTIME = 'synoida-koinonikes-runtime';
 const HOME = new URL('./', self.location.href).pathname;
@@ -24,14 +24,14 @@ const ASSETS = [
   'assets/icons/synoida-32-v2.png',
   'assets/icons/synoida-192-v2.png',
   'assets/icons/synoida-512-v2.png',
-  'styles/app.css?v=20261227.4',
-  'styles/shared-ui.css?v=20261227.4',
-  'styles/cards-3d.css?v=20261227.4',
-  'src/app.js?v=20261227.4',
-  'src/engine.js?v=20261227.4',
-  'src/preload.js?v=20261227.4',
-  'src/updates.js?v=20261227.4',
-  'data/scenarios.json?v=20261227.4',
+  'styles/app.css?v=20261228.1',
+  'styles/shared-ui.css?v=20261228.1',
+  'styles/cards-3d.css?v=20261228.1',
+  'src/app.js?v=20261228.1',
+  'src/engine.js?v=20261228.1',
+  'src/preload.js?v=20261228.1',
+  'src/updates.js?v=20261228.1',
+  'data/scenarios.json?v=20261228.1',
   'assets/logo-apps.webp',
   'assets/fonts/Comfortaa.woff2',
   'assets/fonts/Inter.woff2',
