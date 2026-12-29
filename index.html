@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="robots" content="noindex,nofollow">
   <meta name="theme-color" content="#8DC63F">
-  <meta name="app-version" content="20261228.1">
+  <meta name="app-version" content="20261229.1">
   <title>Τι μπορώ να κάνω; · ΣΥΝΟΙΔΑ</title>
   <meta name="apple-mobile-web-app-title" content="Κοινωνικές καταστάσεις">
   <link rel="apple-touch-icon" sizes="180x180" href="apple-touch-icon-v2.png">
@@ -13,11 +13,27 @@
   <link rel="icon" type="image/png" sizes="192x192" href="assets/icons/synoida-192-v2.png">
   <link rel="manifest" href="manifest.webmanifest">
   <link rel="preload" href="assets/fonts/Inter.woff2" as="font" type="font/woff2" crossorigin>
-  <link rel="stylesheet" href="styles/app.css?v=20261228.1">
-  <link rel="stylesheet" href="styles/shared-ui.css?v=20261228.1">
-  <link rel="stylesheet" href="styles/cards-3d.css?v=20261228.1">
+  <link rel="stylesheet" href="styles/app.css?v=20261229.1">
+  <link rel="stylesheet" href="styles/shared-ui.css?v=20261229.1">
+  <link rel="stylesheet" href="styles/cards-3d.css?v=20261229.1">
+<style>
+/* ==== Άνοιγμα: τα τέσσερα πέταλα ανοίγουν σαν λουλούδι και πετούν στα κουμπιά τους. Ίδιος μηχανισμός και στις 4 εφαρμογές ==== */
+#intro { display: none; }
+.intro #intro { display: block; position: fixed; inset: 0; z-index: 50; overflow: hidden; touch-action: none; }
+.intro :is(.header, #startup-state, .home > *:not(.categories), .category) { opacity: 0; }
+#intro b { position: absolute; left: 0; top: 0; will-change: transform; }
+#intro i { display: block; width: var(--s); height: var(--s); margin: calc(-1 * var(--s)) 0 0 calc(-1 * var(--s)); border-radius: 50% 50% 16% 50%; background: var(--c); transform-origin: 100% 100%; transform: scale(0); will-change: transform; }
+</style>
 </head>
 <body>
+<div id="intro" aria-hidden="true"></div>
+<script>
+// Πριν από την πρώτη εικόνα, για να μη φανεί η αρχική και μετά κρυφτεί. Χωρίς κίνηση αν το ζητά η συσκευή.
+(function () {
+  var motion = true;
+  if (motion && !document.hidden && !location.hash && Element.prototype.animate && !matchMedia('(prefers-reduced-motion: reduce)').matches) document.documentElement.classList.add('intro');
+}());
+</script>
   <a class="skip" href="#main">Στο περιεχόμενο</a>
   <div class="screen">
   <header class="header">
@@ -59,7 +75,7 @@
       </section>
       <section class="set-group app-update" aria-labelledby="update-heading">
         <h3 id="update-heading">Εφαρμογή</h3>
-        <div class="set-card"><div class="opt"><p id="update-status" role="status" aria-live="polite">Ελέγχει και ξαναφορτώνει την εφαρμογή με σύνδεση στο ίντερνετ.</p><a id="refresh-app" class="btn neutral" href="./?v=20261228.1">Ανανέωση</a></div></div>
+        <div class="set-card"><div class="opt"><p id="update-status" role="status" aria-live="polite">Ελέγχει και ξαναφορτώνει την εφαρμογή με σύνδεση στο ίντερνετ.</p><a id="refresh-app" class="btn neutral" href="./?v=20261229.1">Ανανέωση</a></div></div>
       </section>
     </div>
     <div class="drawer-foot"><button class="reset-settings" id="reset-settings" type="button"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 12a8 8 0 1 1-2.3-5.7M20 4v5h-5"/></svg>Επαναφορά</button><button class="btn drawer-done" id="close-settings" type="button"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="m5 12.5 4.5 4.5L19 7.5"/></svg>Έτοιμο</button></div>
@@ -74,8 +90,78 @@
     </div>
     <p id="picture-caption"></p>
   </dialog>
-  <script id="app-module" type="module" src="src/app.js?v=20261228.1"></script>
-  <script type="module" src="src/updates.js?v=20261228.1"></script>
+<script>
+// Άνοιγμα (1,7 δευτ.): λουλούδι στο κέντρο, μετά κάθε πέταλο στο κουμπί του. Ένα άγγιγμα το τελειώνει αμέσως.
+(function () {
+  var root = document.documentElement, box = document.getElementById('intro');
+  if (!root.classList.contains('intro')) { box.remove(); return; }
+  // χρώμα, στροφή στο λουλούδι, κουμπί, τι γίνεται το πέταλο ('' = το απαλό λουλούδι στη γωνία)
+  var petals = [['#8DC63F', 0, '[data-category="home"]', '.category-image'], ['#F7941D', 90, '[data-category="outside"]', '.category-image'], ['#ED1C24', 180, '', ''], ['#00AEEF', 270, '[data-category="school"]', '.category-image']], order = [0, 3, 1, 2], show = '.header, #startup-state, .home > *:not(.categories)';
+  var FLY = 700, LAST_CALL = 4500, running = [], over = false, size = Math.min(128, innerWidth * .27);
+  function run(el, frames, options) { options.fill = options.fill || 'both'; var a = el.animate(frames, options); running.push(a); return a; }
+  function end() {
+    if (over) return; over = true;
+    root.classList.remove('intro'); running.forEach(function (a) { a.cancel(); }); box.remove();
+  }
+  function rise(el, delay, y) { run(el, [{ opacity: 0, transform: 'translateY(' + y + 'px)' }, { opacity: 1, transform: 'none' }], { duration: 420, delay: delay, easing: 'cubic-bezier(.2,.8,.3,1)' }); }
+  function found(p) { return p[2] ? document.querySelector(p[2] + ' ' + p[3]) : root; }
+  function corner(turn) { // τα πέταλα του φόντου: ίδια νούμερα με το background της αρχικής
+    var small = innerWidth <= 600, s = small ? 230 : 330, unit = s / 460, side = turn === 180 ? 1 : -1, d = 188 * unit;
+    var x = innerWidth + (small ? 96 : 128) - s / 2 + side * 100 * unit, y = innerHeight + (small ? 86 : 118) - s / 2 + side * 100 * unit;
+    return { left: x - d / 2, top: y - d / 2, width: d, height: d };
+  }
+  box.style.setProperty('--s', size + 'px');
+  petals.forEach(function (p, i) {
+    var x = document.createElement('b'), y = document.createElement('i'), r = p[1] * Math.PI / 180;
+    x.appendChild(y); box.appendChild(x); y.style.setProperty('--c', p[0]); p.x = x; p.y = y;
+    p.at = [innerWidth / 2 - 3 * (Math.cos(r) - Math.sin(r)), innerHeight * .48 - 3 * (Math.sin(r) + Math.cos(r))];
+    x.style.transform = 'translate(' + p.at[0] + 'px,' + p.at[1] + 'px)';
+    run(y, [{ transform: 'rotate(' + (p[1] - 110) + 'deg) scale(0)' }, { transform: 'rotate(' + p[1] + 'deg) scale(1)' }], { duration: 480, delay: 40 + i * 60, easing: 'cubic-bezier(.25,1.45,.45,1)' });
+  });
+  function fly() {
+    if (over) return;
+    // Οι θέσεις μετριούνται τώρα, όταν γραμματοσειρά και λογότυπο έχουν ήδη μπει
+    var last = 0;
+    petals.forEach(function (p, i) {
+      var part = p[2] && found(p), t = part ? part.getBoundingClientRect() : corner(p[1]), d = Math.min(t.width, t.height);
+      var wait = order.indexOf(i) * 55, land = wait + 560, x1 = t.left + t.width / 2 + d / 2, y1 = t.top + t.height / 2 + d / 2;
+      var turn = part ? (p[1] > 90 ? 360 : 0) : (p[1] === 180 ? 180 : 360), y0 = p.at[1];
+      if (!part && turn === 180) { x1 -= d; y1 -= d; }
+      run(p.x, [{ transform: 'translate(' + p.at[0] + 'px,' + y0 + 'px)' }, { transform: 'translate(' + x1 + 'px,' + y0 + 'px)' }], { duration: 560, delay: wait, easing: 'cubic-bezier(.45,-.12,.35,1)' });
+      run(p.y, [{ transform: 'translateY(0px) rotate(' + p[1] + 'deg) scale(1)' }, { transform: 'translateY(' + (y1 - y0) + 'px) rotate(' + turn + 'deg) scale(' + d / size + ')' }], { duration: 560, delay: wait, easing: 'cubic-bezier(.6,-.2,.2,1)' });
+      if (part) {
+        rise(part.closest(p[2]), land - 420, 12);
+        run(part, [{ opacity: 0 }, { opacity: 0 }], { duration: land, fill: 'none' });
+        run(part, [{ transform: 'none' }, { transform: 'scale(1.13)' }, { transform: 'none' }], { duration: 300, delay: land, easing: 'ease-out' });
+        run(p.x, [{ opacity: 1 }, { opacity: 0 }], { duration: 160, delay: land });
+      } else run(p.x, [{ opacity: 1 }, { opacity: 0 }], { duration: 380, delay: land - 260 });
+      last = Math.max(last, land + 300);
+    });
+    [].forEach.call(document.querySelectorAll(show), function (el, i) { var d = i < 3 ? i * 50 : 150 + i * 50; rise(el, d, i < 3 ? -10 : 12); last = Math.max(last, d + 420); });
+    setTimeout(end, last);
+  }
+  // Αν η αρχική αργεί (αδύναμο δίκτυο), το λουλούδι ανασαίνει μέχρι να έρθουν τα κουμπιά, το πολύ 4,5 δευτ.
+  function ready() { return petals.every(found); }
+  setTimeout(function () {
+    if (over || ready()) return fly();
+    var breath = run(box, [{ transform: 'none' }, { transform: 'scale(.93)' }, { transform: 'none' }], { duration: 900, iterations: Infinity, easing: 'ease-in-out' });
+    breath.onfinish = fly;
+    (function look() {
+      if (over) return;
+      if (performance.now() > LAST_CALL || document.querySelector('.error:not([hidden]), .startup-note:not([hidden])')) return end();
+      if (ready()) breath.effect.updateTiming({ iterations: breath.effect.getComputedTiming().currentIteration + 1 }); else setTimeout(look, 60);
+    }());
+  }, FLY);
+  // Το άγγιγμα που το κόβει δεν περνά στο κουμπί από κάτω
+  box.addEventListener('pointerdown', function () {
+    over = true; root.classList.remove('intro'); running.forEach(function (a) { a.cancel(); });
+    box.textContent = ''; box.style.cssText += ';display:block;position:fixed;inset:0;z-index:50'; setTimeout(function () { box.remove(); }, 350);
+  });
+  setTimeout(end, 9000);
+}());
+</script>
+  <script id="app-module" type="module" src="src/app.js?v=20261229.1"></script>
+  <script type="module" src="src/updates.js?v=20261229.1"></script>
   <script>
     // This small fallback runs independently if the app or an imported module fails.
     (() => {
