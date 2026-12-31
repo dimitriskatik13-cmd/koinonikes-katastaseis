@@ -1,3 +1,8 @@
+export function savingData() {
+  const connection = navigator.connection;
+  return Boolean(connection?.saveData || ['slow-2g','2g'].includes(connection?.effectiveType));
+}
+
 // Keep only the current story's decoded display images; never preload zoom assets.
 export function createScenePreloader() {
   let sceneId = null, ready = new Map(), cancel = () => {};
@@ -6,8 +11,7 @@ export function createScenePreloader() {
   function start(scene, visibleImage) {
     pause();
     if (sceneId !== scene.id) { ready.clear(); sceneId = scene.id; }
-    const connection = navigator.connection;
-    if (!visibleImage || connection?.saveData || ['slow-2g','2g'].includes(connection?.effectiveType)) return;
+    if (!visibleImage || savingData()) return;
     const queue = [...new Set(scene.choices.flatMap(c => c.outcomes.map(o => o.image)))]
       .filter(src => src && !ready.has(src));
     let cancelled = false, timer, active = new Set();
@@ -50,4 +54,37 @@ export function createScenePreloader() {
     else visibleImage.addEventListener('load', begin, {once:true});
   }
   return {start, pause, clear};
+}
+
+// Οι εικόνες στις λίστες των κατηγοριών κατεβαίνουν ήσυχα όσο φαίνεται η αρχική, ώστε η λίστα να ανοίγει γεμάτη.
+// Σταματά μόλις ανοίξει άλλη οθόνη, για να μη μοιράζεται τη σύνδεση, και συνεχίζει από εκεί που έμεινε.
+export function createTilePreloader() {
+  const ready = new Map(), active = new Map();
+  let queue = [];
+  function pump() {
+    while (active.size < 3 && queue.length) {
+      const src = queue.shift(), img = new Image();
+      if (ready.has(src) || active.has(src)) continue;
+      let timeout;
+      const finish = ok => {
+        if (!active.delete(src)) return;
+        clearTimeout(timeout); img.onload = img.onerror = null;
+        if (ok) ready.set(src, img); else img.removeAttribute('src');
+        pump();
+      };
+      active.set(src, () => finish(false));
+      timeout = setTimeout(() => finish(false), 12000);
+      img.decoding = 'async';
+      img.fetchPriority = 'low';
+      img.onload = () => img.decode().catch(() => {}).then(() => finish(img.naturalWidth > 0));
+      img.onerror = () => finish(false);
+      img.src = src;
+    }
+  }
+  return {
+    start(sources) { if (!savingData()) { queue = sources.filter(src => !ready.has(src)); pump(); } },
+    pause() { queue = []; },
+    stop() { queue = []; for (const cancel of [...active.values()]) cancel(); },
+    has: src => ready.has(src),
+  };
 }

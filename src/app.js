@@ -1,5 +1,5 @@
-import { shuffleChoices, findChoice, nextScene, noteForLayout } from './engine.js?v=20261229.1';
-import { createScenePreloader } from './preload.js?v=20261229.1';
+import { shuffleChoices, findChoice, nextScene, noteForLayout } from './engine.js?v=20261231.1';
+import { createScenePreloader, createTilePreloader, savingData } from './preload.js?v=20261231.1';
 
 const main = document.querySelector('main');
 const settings = document.querySelector('#settings');
@@ -49,6 +49,17 @@ function changePreferences(change) {
   if (route === 'scene' && scene) { const top=main.closest('.screen').scrollTop; showScene(); freshScreen(top); }
 }
 const scenePreloader = createScenePreloader();
+const tilePreloader = createTilePreloader();
+// Όσες κάρτες φαίνονται μαζί στην πρώτη οθόνη μιας κατηγορίας, και με το iPad όρθιο.
+const FIRST_TILES = 12;
+let current = false;
+window.addEventListener('app-current',()=>{current=true;if(bank&&route==='home')preloadTiles();});
+function preloadTiles() {
+  if (!current) return;
+  const lists = bank.categories.map(c=>bank.scenes.filter(s=>s.category===c.id&&s.sceneImage).map(s=>s.sceneImage));
+  // Εναλλάξ από κάθε κατηγορία: όποια κι αν ανοίξει πρώτη, έχει ήδη τις επάνω σειρές.
+  tilePreloader.start(Array.from({length:FIRST_TILES},(_,i)=>lists.map(list=>list[i])).flat().filter(Boolean));
+}
 
 const picture = document.querySelector('#picture-large');
 const pictureRecovery = document.querySelector('#picture-recovery');
@@ -109,6 +120,7 @@ main.addEventListener('error', event => {
 }, true);
 main.addEventListener('load', event => {
   const img = event.target;
+  if (img.matches('.tile-image')) { img.decode().catch(()=>{}).then(()=>img.parentElement?.classList.remove('is-loading')); return; }
   if (!img.matches('.scene-media img')) return;
   clearTimeout(cardTimers.get(img));
   cardTimers.delete(img);
@@ -170,8 +182,9 @@ function showHome() {
   main.innerHTML=`<section class="home"><h1>Τι μπορώ να κάνω;</h1><p class="home-sub">Μικρές ιστορίες. Διαφορετικές επιλογές.</p><p class="section-label">Πού θα πάμε σήμερα;</p><div class="categories">${bank.categories.map(c=>`<button class="category" data-action="category" data-category="${c.id}"><img class="category-image" src="assets/categories/small/${categoryImages[c.id]}.webp" alt="" width="320" height="320"><strong>${e(c.label)}</strong><small>${bank.scenes.filter(s=>s.category===c.id).length} καταστάσεις</small></button>`).join('')}</div><div class="home-bottom">${button('settings','Ρυθμίσεις','neutral','settings')}</div></section>`;
 }
 function tile(s, i) {
-  const art=s.sceneImage?`<img class="tile-image" src="${e(s.sceneImage)}" alt="" loading="lazy" decoding="async" width="480" height="480">`:'';
-  return `<button class="story-tile" style="${color(s.category)}" data-action="scene" data-id="${s.id}"><span class="tile-art">${art}</span><span class="tile-title"><span class="tile-number">${i+1}</span><strong>${e(s.title)}</strong></span></button>`;
+  const ready=tilePreloader.has(s.sceneImage);
+  const art=s.sceneImage?`<img class="tile-image" src="${e(s.sceneImage)}" alt="" loading="${savingData()?'lazy':'eager'}" fetchpriority="${i<FIRST_TILES?'high':'low'}" decoding="${ready?'sync':'async'}" width="480" height="480">`:'';
+  return `<button class="story-tile" style="${color(s.category)}" data-action="scene" data-id="${s.id}"><span class="tile-art${ready?'':' is-loading'}">${art}</span><span class="tile-title"><span class="tile-number">${i+1}</span><strong>${e(s.title)}</strong></span></button>`;
 }
 function renderCategoryTiles() {
   const scenes=bank.scenes.filter(s=>s.category===category);
@@ -221,7 +234,7 @@ let listTop = {category:null, top:0};
 function loadRoute() {
   const cameFrom=route;let top=0;
   if(route==='category') listTop={category,top:main.closest('.screen').scrollTop};
-  scenePreloader.clear();
+  scenePreloader.clear();tilePreloader.pause();
   clearCardTimers();
   if (settings.open) settings.close();
   if (document.querySelector('#picture-dialog').open) document.querySelector('#picture-dialog').close();
@@ -236,7 +249,7 @@ function loadRoute() {
     category=scene.category;seenScenes.add(scene.id);layout=shuffleChoices(scene.choices,previousLayouts.get(scene.id));
     previousLayouts.set(scene.id,layout.map(c=>c.id));showScene();
   } else if(route==='review' && editorialMode) showReview();
-  else {route='home';showHome();}
+  else {route='home';showHome();preloadTiles();}
   document.body.dataset.route=route;
   freshScreen(top);main.focus({preventScroll:true});
 }
@@ -327,9 +340,9 @@ document.querySelector('#reset-settings').onclick=()=>{changePreferences(DEFAULT
 applyPreferences();
 window.addEventListener('hashchange',()=>{if(bank)loadRoute();});
 // Οι χρόνοι αναμονής των εικόνων μένουν: αν η σελίδα ξανανοίξει με «πίσω», συνεχίζουν και βγαίνει το «Δοκίμασε ξανά».
-window.addEventListener('pagehide',()=>scenePreloader.clear());
+window.addEventListener('pagehide',()=>{scenePreloader.clear();tilePreloader.stop();});
 try {
-  const response=await fetch('data/scenarios.json?v=20261229.1');if(!response.ok)throw new Error('Δεν βρέθηκαν τα κείμενα.');
+  const response=await fetch('data/scenarios.json?v=20261231.1');if(!response.ok)throw new Error('Δεν βρέθηκαν τα κείμενα.');
   bank=await response.json();if(!Array.isArray(bank.scenes)||!bank.categories.every(c=>bank.scenes.filter(s=>s.category===c.id).length===c.count))throw new Error('Η τράπεζα περιεχομένου είναι ελλιπής.');
   loadRoute();
 } catch(error) {

@@ -106,17 +106,29 @@ document.querySelector('#dismiss-update').addEventListener('click', () => {
 });
 // Service worker: offline λειτουργία. Η νέα έκδοση κατεβαίνει στο παρασκήνιο και
 // παίρνει τον έλεγχο· τότε ξαναελέγχουμε το version.json ώστε να βγει η ειδοποίηση.
+// Το σήμα app-current λέει ότι η σύνδεση απαντά και δεν εκκρεμεί νέα έκδοση. Μόνο τότε κατεβαίνουν εικόνες από πριν:
+// ένα αίτημα που κολλά σε κακό Wi-Fi θα κρατούσε ενεργό τον παλιό service worker και θα καθυστερούσε τη νέα έκδοση.
+const announceCurrent = () => window.dispatchEvent(new Event('app-current'));
+async function whenCurrent(registration) {
+  const worker = registration.installing || registration.waiting;
+  if (worker) await new Promise(resolve => {
+    const settle = () => { if (['activated','redundant'].includes(worker.state)) resolve(); };
+    worker.addEventListener('statechange', settle); settle();
+  });
+  announceCurrent();
+}
 const LOCAL_HOSTS = ['localhost', '127.0.0.1', '[::1]'];
 if ('serviceWorker' in navigator && !LOCAL_HOSTS.includes(location.hostname)) {
   navigator.serviceWorker.addEventListener('controllerchange', () => check(true));
   window.addEventListener('load', async () => {
     let registration;
-    try { registration = await navigator.serviceWorker.register('sw.js'); } catch { return; }
+    try { registration = await navigator.serviceWorker.register('sw.js'); } catch { announceCurrent(); return; }
     const update = () => registration.update().catch(() => {});
     document.addEventListener('visibilitychange', () => { if (!document.hidden) update(); });
-    update();
+    // Χωρίς καθόλου σύνδεση διαβάζονται όσες εικόνες είναι ήδη αποθηκευμένες.
+    registration.update().then(() => whenCurrent(registration), () => { if (!navigator.onLine) announceCurrent(); });
   });
-}
+} else window.addEventListener('load', announceCurrent);
 window.addEventListener('pageshow', event => { if (event.persisted) check(true); });
 document.addEventListener('visibilitychange', () => { if (!document.hidden) check(); });
 window.addEventListener('online', () => check(true));
